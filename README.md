@@ -1,4 +1,5 @@
 # 67 论证器 / 67 Prover
+**此项目由AI辅助完成**
 ![67](./favicon.svg)
 
 > 灵感来源：[homo-master](https://github.com/JamesHifi/homo)（114514 数字论证器）
