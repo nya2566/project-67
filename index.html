@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2ede8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f172a">
+<meta name="description" content="只用数字 67，通过各种运算表达出任意数字。支持四则运算、取模、平方根、阶乘等运算符，自动搜索最优解。">
+<meta name="keywords" content="67,数学,论证,表达式,运算,数字游戏,67论证器,67 Prover">
+<meta name="author" content="nya2566">
+<meta property="og:title" content="67 论证器 - 67 Prover">
+<meta property="og:description" content="只用数字 67，通过各种运算表达出任意数字。自动搜索最少 67 数量或最少运算步数的最优解。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://67.nekotaffy.com/">
+<meta property="og:site_name" content="67 论证器">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="67 论证器 - 67 Prover">
+<meta name="twitter:description" content="只用数字 67，通过各种运算表达出任意数字。">
+<link rel="canonical" href="https://67.nekotaffy.com/">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<title>67 论证器 - 67 Prover</title>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem('p67_theme');
+    if (t === 'light' || t === 'dark') {
+      document.documentElement.setAttribute('data-theme', t);
+    }
+  } catch(e) {}
+})();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+<link rel="stylesheet" href="css/styles.css?v=44">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="container">
+  <div class="lang-switcher">
+    <div class="switcher-group">
+      <button class="lang-btn" @click="toggleLangMenu">{{ t.langName }} ▾</button>
+      <div class="lang-menu" v-show="langMenuOpen">
+        <div class="lang-menu-item" v-for="l in langList" :key="l.code"
+             :class="{active: lang === l.code}" @click="setLang(l.code)">{{ l.name }}</div>
+      </div>
+    </div>
+    <div class="switcher-group">
+      <button class="theme-btn" @click="cycleTheme" :title="t.themeTitle">
+        <i class="fas" :class="themeIcon"></i>
+      </button>
+    </div>
+  </div>
+
+  <h1>{{ t.title }}</h1>
+  <p class="subtitle" v-html="t.subtitle"></p>
+
+  <div class="input-section">
+    <input type="text" class="num-input" inputmode="decimal" v-model="targetValue"
+           :placeholder="t.inputPlaceholder" @input="onInput" @keypress="onKeypress"
+           @paste="onPaste" @compositionend="onInput">
+    <div class="opt-toggle">
+      <span class="opt-label">{{ t.optLabel }}</span>
+      <button class="opt-btn" :class="{active: optimizeTarget === 'count'}" @click="setOptimize('count')">{{ t.optCount }}</button>
+      <button class="opt-btn" :class="{active: optimizeTarget === 'steps'}" @click="setOptimize('steps')">{{ t.optSteps }}</button>
+      <span class="opt-sep"></span>
+      <button class="opt-btn" :class="{active: advOpen}" @click="advOpen = !advOpen">
+        <i class="fas fa-cog"></i> {{ t.advanced }}
+      </button>
+    </div>
+
+    <div class="adv-panel" v-show="advOpen">
+      <div class="adv-header">
+        <div class="adv-title">{{ t.advTitle }}</div>
+        <div class="adv-actions">
+          <button class="adv-btn adv-btn-save" @click="saveAdvConfig">{{ t.advSave }}</button>
+          <button class="adv-btn adv-btn-reset" @click="resetAdvConfig">{{ t.advReset }}</button>
+        </div>
+      </div>
+      <div class="adv-toast" v-show="advToast">{{ advToast }}</div>
+      <div class="adv-grid">
+        <div class="adv-group">
+          <div class="adv-group-title">{{ t.advGroupSearch }}</div>
+          <div class="adv-item">
+            <label>{{ t.advSearchLimit }}</label>
+            <input type="number" v-model.number="advConfig.SEARCH_LIMIT">
+          </div>
+          <div class="adv-item">
+            <label>{{ t.advBfsLimit }}</label>
+            <input type="number" v-model.number="advConfig.BFS_LIMIT">
+          </div>
+          <div class="adv-item">
+            <label>{{ t.advVisitedLimit }}</label>
+            <input type="number" v-model.number="advConfig.VISITED_LIMIT">
+          </div>
+          <div class="adv-item">
+            <label>{{ t.advSplitMax }}</label>
+            <input type="number" v-model.number="advConfig.SPLIT_MAX">
+          </div>
+        </div>
+        <div class="adv-group">
+          <div class="adv-group-title">{{ t.advGroupCount }}</div>
+          <div class="adv-item">
+            <label>{{ t.advMaxCountDefault }}</label>
+            <input type="number" v-model.number="advConfig.MAX_COUNT_DEFAULT">
+          </div>
+          <div class="adv-item">
+            <label>{{ t.advMaxCountDecimal }}</label>
+            <input type="number" v-model.number="advConfig.MAX_COUNT_DECIMAL">
+          </div>
+          <div class="adv-item">
+            <label>{{ t.advMaxCountLarge }}</label>
+            <input type="number" v-model.number="advConfig.MAX_COUNT_LARGE">
+          </div>
+          <div class="adv-item">
+            <label>{{ t.advLargeThreshold }}</label>
+            <input type="number" v-model.number="advConfig.LARGE_NUMBER_THRESHOLD">
+          </div>
+        </div>
+        <div class="adv-group">
+          <div class="adv-group-title">{{ t.advGroupRational }}</div>
+          <div class="adv-item">
+            <label>{{ t.advRationalMaxDenom }}</label>
+            <input type="number" v-model.number="advConfig.RATIONAL_MAX_DENOM">
+          </div>
+          <div class="adv-item">
+            <label>{{ t.advRationalSubMax }}</label>
+            <input type="number" v-model.number="advConfig.RATIONAL_SUB_MAX">
+          </div>
+        </div>
+        <div class="adv-group">
+          <div class="adv-group-title">{{ t.advGroupMisc }}</div>
+          <div class="adv-item">
+            <label>{{ t.advDebounce }}</label>
+            <input type="number" v-model.number="advConfig.DEBOUNCE_MS" min="50">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-section">
+    <div v-if="status === 'idle'">
+      <div class="result-title">{{ t.resultTitle }}</div>
+      <div class="expression-box">
+        <span class="expression-text">{{ t.resultIdle }}</span>
+      </div>
+    </div>
+    <div v-else-if="status === 'loading'">
+      <div class="loading">
+        <div class="spinner"></div>
+        <p>{{ t.loading }}</p>
+        <p style="font-size:0.8rem;color:#9a8f7e;margin-top:4px">{{ tt(t.loadingCount, {count: currentCount}) }}</p>
+      </div>
+    </div>
+    <div v-else-if="status === 'success'">
+      <div class="result-title">{{ t.resultTitle }}</div>
+      <div class="expression-box pulse" :class="{loading: isLoading}" ref="latexBox"></div>
+      <div class="stats">
+        <div class="stat">{{ t.statCount }}<span>{{ resultCount }}</span>{{ t.statCountUnit }}</div>
+        <div class="stat">{{ t.statSteps }}<span>{{ resultSteps }}</span>{{ t.statStepsUnit }}</div>
+        <div class="stat">{{ t.statTime }}<span>{{ resultTime }}</span>{{ t.statTimeUnit }}</div>
+      </div>
+      <div class="steps-collapse" @click="stepsExpanded = !stepsExpanded">
+        <span class="steps-toggle"><i class="fas" :class="stepsExpanded ? 'fa-caret-down' : 'fa-caret-right'"></i> {{ tt(t.stepsToggle, {n: resultSteps}) }}</span>
+      </div>
+      <Transition name="slide-down">
+        <div class="steps-detail" v-if="stepsExpanded">
+          <div class="steps-list">
+            <div class="step-item" v-for="(step, i) in resultPath" :key="i">
+              <span class="step-num">{{ i + 1 }}</span>
+              <span class="step-desc">{{ formatStep(step) }}</span>
+            </div>
+          </div>
+          <div class="steps-meta">
+            <span>{{ tt(t.stepsMetaCount, {count: resultCount}) }}</span>
+            <span>{{ tt(t.stepsMetaTime, {time: resultTime}) }}</span>
+          </div>
+          <div class="op-legend" v-if="getUsedOps(resultPath).length">
+            <div class="op-legend-title">{{ t.opLegendTitle }}</div>
+            <div class="op-legend-item" v-for="op in getUsedOps(resultPath)" :key="op">
+              <span class="op-symbol">{{ t.opSymbols[op] || op }}</span>
+              <span class="op-explain">{{ t.opExplanations[op] || op }}</span>
+            </div>
+          </div>
+          <div class="copy-section">
+            <button class="copy-btn" @click="copyLatex">
+              {{ copyStatus === 'latex' ? t.copied + ' ✓' : t.copyLatex }}
+            </button>
+            <button class="copy-btn" @click="copyText">
+              {{ copyStatus === 'text' ? t.copied + ' ✓' : t.copyText }}
+            </button>
+          </div>
+        </div>
+      </Transition>
+    </div>
+    <div v-else-if="status === 'error'">
+      <div class="result-title">{{ t.errorTitle }}</div>
+      <div class="error">{{ errorMsg }}</div>
+    </div>
+  </div>
+
+  <div class="examples">
+    <span class="examples-label">{{ t.examplesLabel }}</span>
+    <div class="example-tag" v-for="n in ['24','100','2026','6767','-1','3.14']" :key="n" @click="setTarget(n)">{{ n }}</div>
+  </div>
+
+  <footer class="footer">
+    <a href="https://github.com/nya2566/project-67" class="github-link" :title="t.github" target="_blank" rel="noopener noreferrer">
+      <i class="fab fa-github"></i>
+    </a>
+  </footer>
+</div>
+
+<script src="js/config.js?v=6"></script>
+<script src="js/i18n.js?v=4"></script>
+<script src="js/app.js?v=33"></script>
+</body>
+</html>
