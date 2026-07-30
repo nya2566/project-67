@@ -50,7 +50,7 @@ npx serve .
 project_67/
 ├── index.html              # 页面结构
 ├── css/
-│   └── styles.css          # 样式（浅色主题）
+│   └── styles.css          # 样式
 ├── js/
 │   ├── config.js           # 全局配置（默认值）
 │   ├── i18n.js             # 多语言配置
